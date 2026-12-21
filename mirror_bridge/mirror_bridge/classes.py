@@ -108,6 +108,19 @@ def describe(entity_id: str, state: dict, writable: bool,
                     state_map={"json_attributes_topic": "attributes"},
                     json_attributes=True)
 
+    # --- locks -----------------------------------------------------------------
+    # Read-only whatever the label says, as a binary sensor of device class
+    # lock (on means unlocked): the MQTT lock platform requires a command
+    # topic, so there is no such thing as a lock you can only watch. Only
+    # `locked` reads as locked; jammed, open and the moving states are not
+    # locked, so they read as unlocked. `None` (unknown) passes through.
+    if domain == "lock":
+        return Spec(component="binary_sensor",
+                    config={**common, "device_class": "lock",
+                            "payload_on": "unlocked", "payload_off": "locked",
+                            "value_template": "{{ value if value in ('locked', 'None')"
+                                              " else 'unlocked' }}"})
+
     # --- measurements --------------------------------------------------------
     if domain == "sensor":
         if writable and relay:

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.12.0
+
+- **Locks**: a `lock` is mirrored read-only, whatever its label, as a
+  `binary_sensor` of device class `lock` (on means unlocked). The MQTT lock
+  platform requires a command topic, so it cannot show a lock you may only
+  watch. Only `locked` reads as locked; jammed, open and the moving states read
+  as unlocked.
+
 ## 0.11.0
 
 - **A mirrored entity is live only while three things are**: the tunnel, this

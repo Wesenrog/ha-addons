@@ -1,8 +1,9 @@
 """Buttons and date/time helpers (0.5.0), scenes, light colour and effects
 (0.6.0), relays (0.7.0), number helpers, timers and scripts (0.8.0), text
-(0.10.0) on the mirror: what each becomes, and that a command is checked before
+(0.10.0), locks (0.12.0) on the mirror: what each becomes, and that a command is checked before
 any service is called."""
 import asyncio
+import pytest
 import json
 import os
 import sys
@@ -399,3 +400,38 @@ if __name__ == "__main__":
             print("FAIL", name, repr(ex))
     print("%d ok, %d failed" % (len(tests) - failed, failed))
     sys.exit(1 if failed else 0)
+
+
+FLAP = {"entity_id": "lock.flap_locked_in", "state": "unlocked",
+        "attributes": {"friendly_name": "Flap Locked in"}}
+
+
+def test_a_lock_is_a_read_only_binary_sensor_of_class_lock():
+    for writable in (False, True):
+        spec = classes.describe("lock.flap_locked_in", FLAP, writable)
+        assert spec.component == "binary_sensor"
+        assert spec.config["device_class"] == "lock"
+        assert spec.commands == {}
+
+
+def test_a_lock_has_a_state_topic_and_no_command_topic():
+    b, _ha, broker = bridge([FLAP], writable=True)
+    payload = b._discovery("lock.flap_locked_in", FLAP,
+                           classes.describe("lock.flap_locked_in", FLAP, True))
+    assert payload["state_topic"].endswith("/lock/flap_locked_in/state")
+    assert not any(k.endswith("command_topic") for k in payload)
+
+
+def test_only_locked_reads_as_locked():
+    jinja2 = pytest.importorskip("jinja2")
+    tpl = jinja2.Template(classes.describe("lock.x", FLAP, False).config["value_template"])
+    assert tpl.render(value="locked") == "locked"
+    assert tpl.render(value="None") == "None"
+    for s in ("unlocked", "jammed", "open", "opening", "locking", "unlocking"):
+        assert tpl.render(value=s) == "unlocked"
+
+
+def test_a_lock_takes_no_commands():
+    b, ha, _ = bridge([FLAP])
+    run(b.handle_command("mirror/cmd/lock.flap_locked_in/set", "lock"))
+    assert ha.calls == []
