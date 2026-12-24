@@ -36,14 +36,19 @@ class TestBroker:
 
     def start(self):
         self._loop = asyncio.new_event_loop()
-        self._broker = Broker(
-            {"listeners": {"default": {"type": "tcp", "bind": f"127.0.0.1:{self.port}"}}}, loop=self._loop
-        )
         ready = threading.Event()
+
+        async def make():
+            # Built on the running loop: amqtt's Broker.__init__ creates asyncio
+            # objects, and from Python 3.14 those need a current loop.
+            self._broker = Broker(
+                {"listeners": {"default": {"type": "tcp", "bind": f"127.0.0.1:{self.port}"}}}
+            )
+            await self._broker.start()
 
         def run():
             asyncio.set_event_loop(self._loop)
-            self._loop.run_until_complete(self._broker.start())
+            self._loop.run_until_complete(make())
             ready.set()
             self._loop.run_forever()
 
